@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, lazy, Suspense } from "react";
+import { useState, useEffect, useCallback, useRef, lazy, Suspense } from "react";
 import { Loader2, Trash2 } from "lucide-react";
 import { API_BASE_URL, WEDDING_SLUG } from "../../config";
 import { useWeddingRealtime } from "../../hooks/useWeddingRealtime";
@@ -40,6 +40,8 @@ export default function AdminGallery() {
   const [nextPageUrl, setNextPageUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [loadingAll, setLoadingAll] = useState(false);
+  const loadAllAbortRef = useRef<AbortController | null>(null);
 
   const tabs = [
     "All",
@@ -56,6 +58,11 @@ export default function AdminGallery() {
   ];
 
   const fetchPhotos = useCallback(async () => {
+    if (loadAllAbortRef.current) {
+      loadAllAbortRef.current.abort();
+      loadAllAbortRef.current = null;
+      setLoadingAll(false);
+    }
     setLoading(true);
     try {
       const folderParam = activeTab !== "All" ? `?folder=${encodeURIComponent(activeTab)}` : "";
@@ -81,7 +88,7 @@ export default function AdminGallery() {
   }, [fetchPhotos]);
 
   const loadMorePhotos = async () => {
-    if (!nextPageUrl || loadingMore) return;
+    if (!nextPageUrl || loadingMore || loadingAll) return;
     setLoadingMore(true);
     try {
       const res = await fetch(nextPageUrl, {
@@ -104,6 +111,56 @@ export default function AdminGallery() {
       setLoadingMore(false);
     }
   };
+
+  const loadAllPhotos = async () => {
+    if (!nextPageUrl || loadingAll || loadingMore) return;
+    if (loadAllAbortRef.current) {
+      loadAllAbortRef.current.abort();
+    }
+    const abortController = new AbortController();
+    loadAllAbortRef.current = abortController;
+    setLoadingAll(true);
+
+    let cursorUrl: string | null = nextPageUrl;
+    try {
+      while (cursorUrl && !abortController.signal.aborted) {
+        const res = await fetch(cursorUrl, {
+          headers: getGalleryAuthHeaders(),
+          signal: abortController.signal,
+        });
+        if (!res.ok) break;
+        const data = await res.json();
+        const rawList = Array.isArray(data) ? data : (data.results || []);
+        const mappedPhotos = rawList.map(mapPhoto);
+        const nextUrl: string | null = data.next || null;
+
+        setPhotos(prev => {
+          const existingIds = new Set(prev.map((p: Photo) => p.id));
+          const newItems = mappedPhotos.filter((p: Photo) => !existingIds.has(p.id));
+          return [...prev, ...newItems];
+        });
+        setNextPageUrl(nextUrl);
+        cursorUrl = nextUrl;
+      }
+    } catch (err: any) {
+      if (err.name !== "AbortError") {
+        console.error("Failed to load all photos", err);
+      }
+    } finally {
+      if (loadAllAbortRef.current === abortController) {
+        loadAllAbortRef.current = null;
+      }
+      setLoadingAll(false);
+    }
+  };
+
+  useEffect(() => {
+    return () => {
+      if (loadAllAbortRef.current) {
+        loadAllAbortRef.current.abort();
+      }
+    };
+  }, []);
 
   const handleNewPhotos = useCallback((newItems: Photo[]) => {
     setPhotos(prev => {
@@ -238,13 +295,13 @@ export default function AdminGallery() {
         </div>
       )}
 
-      {/* Pagination Load More Button */}
+      {/* Pagination Load More / Load All Controls */}
       {!loading && nextPageUrl && (
-        <div className="flex justify-center mt-8">
+        <div className="flex flex-wrap justify-center gap-3 mt-8">
           <button
             type="button"
             onClick={loadMorePhotos}
-            disabled={loadingMore}
+            disabled={loadingMore || loadingAll}
             className="px-6 py-2.5 rounded-full bg-neutral-800 border border-neutral-700 text-neutral-200 hover:bg-neutral-700 font-medium text-sm transition-colors flex items-center gap-2 cursor-pointer disabled:opacity-50"
           >
             {loadingMore ? (
@@ -254,6 +311,22 @@ export default function AdminGallery() {
               </>
             ) : (
               "Load More Photos"
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={loadAllPhotos}
+            disabled={loadingMore || loadingAll}
+            className="px-6 py-2.5 rounded-full bg-rose-500 hover:bg-rose-600 text-white font-medium text-sm transition-colors flex items-center gap-2 cursor-pointer disabled:opacity-50"
+          >
+            {loadingAll ? (
+              <>
+                <Loader2 className="w-4 h-4 animate-spin" />
+                Loading all ({photos.length})...
+              </>
+            ) : (
+              "Load All Images"
             )}
           </button>
         </div>

@@ -60,12 +60,14 @@ export default function GalleryPage() {
   const [nextPageUrl, setNextPageUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState<boolean>(false);
+  const [loadingAll, setLoadingAll] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   const [loadMoreError, setLoadMoreError] = useState<string | null>(null);
 
   // In-memory tab cache to avoid redundant API requests during tab switching (Requirement 10 & 16)
   const tabCacheRef = useRef<Map<string, TabCacheEntry>>(new Map());
   const inFlightAbortRef = useRef<AbortController | null>(null);
+  const loadAllAbortRef = useRef<AbortController | null>(null);
 
   const tabs = useMemo(() => [
     "All",
@@ -103,7 +105,12 @@ export default function GalleryPage() {
       }
     }
 
-    // Cancel in-flight duplicate requests
+    // Cancel in-flight duplicate requests or any running load-all loop
+    if (loadAllAbortRef.current) {
+      loadAllAbortRef.current.abort();
+      loadAllAbortRef.current = null;
+      setLoadingAll(false);
+    }
     if (inFlightAbortRef.current) {
       inFlightAbortRef.current.abort();
     }
@@ -217,6 +224,82 @@ export default function GalleryPage() {
     }
   }, [nextPageUrl, loadingMore, activeTab, debouncedSearch, isAuthorized]);
 
+  // Load all remaining cursor pages for the active tab/search
+  const loadAllPhotos = useCallback(async () => {
+    if (!nextPageUrl || loadingAll || loadingMore || !isAuthorized) return;
+
+    if (loadAllAbortRef.current) {
+      loadAllAbortRef.current.abort();
+    }
+    const abortController = new AbortController();
+    loadAllAbortRef.current = abortController;
+
+    setLoadingAll(true);
+    setLoadMoreError(null);
+
+    let cursorUrl: string | null = nextPageUrl;
+    const cacheKey = `${activeTab}__${debouncedSearch.trim()}`;
+
+    try {
+      while (cursorUrl && !abortController.signal.aborted) {
+        const res = await fetch(cursorUrl, {
+          headers: getGalleryAuthHeaders(),
+          signal: abortController.signal,
+        });
+
+        if (res.status === 401 || res.status === 403) {
+          clearGalleryToken();
+          tabCacheRef.current.clear();
+          setPhotos([]);
+          setIsAuthorized(false);
+          setLoginError("Session expired. Please sign in again.");
+          return;
+        }
+        if (!res.ok) {
+          throw new Error(`Failed to load page: ${res.status}`);
+        }
+
+        const data = await res.json();
+        const rawList = Array.isArray(data) ? data : (data.results || []);
+        const mappedPhotos = rawList.map(mapPhoto);
+        const nextUrl: string | null = data.next || null;
+
+        setPhotos(prev => {
+          const existingIds = new Set(prev.map((p: GalleryPhotoItem) => p.id));
+          const newItems = mappedPhotos.filter((p: GalleryPhotoItem) => !existingIds.has(p.id));
+          const updated = [...prev, ...newItems];
+
+          const existingCache = tabCacheRef.current.get(cacheKey);
+          if (existingCache) {
+            existingCache.photos = updated;
+            existingCache.nextPageUrl = nextUrl;
+          }
+          return updated;
+        });
+
+        setNextPageUrl(nextUrl);
+        cursorUrl = nextUrl;
+      }
+    } catch (err: any) {
+      if (err.name === "AbortError") return;
+      console.error("Failed to load all photos", err);
+      setLoadMoreError("Stopped while loading all images. Tap 'Load All Images' to resume.");
+    } finally {
+      if (loadAllAbortRef.current === abortController) {
+        loadAllAbortRef.current = null;
+      }
+      setLoadingAll(false);
+    }
+  }, [nextPageUrl, loadingAll, loadingMore, activeTab, debouncedSearch, isAuthorized]);
+
+  useEffect(() => {
+    return () => {
+      if (loadAllAbortRef.current) {
+        loadAllAbortRef.current.abort();
+      }
+    };
+  }, []);
+
   const handleGalleryLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoginLoading(true);
@@ -247,6 +330,11 @@ export default function GalleryPage() {
   };
 
   const handleLockGallery = () => {
+    if (loadAllAbortRef.current) {
+      loadAllAbortRef.current.abort();
+      loadAllAbortRef.current = null;
+      setLoadingAll(false);
+    }
     clearGalleryToken();
     tabCacheRef.current.clear();
     setPhotos([]);
@@ -621,24 +709,46 @@ export default function GalleryPage() {
           </div>
         )}
 
-        {/* Pagination Load More Button / Incremental loading */}
+        {/* Pagination Load More / Load All Controls */}
         {!loading && !error && nextPageUrl && (
-          <div className="flex flex-col items-center justify-center my-8 gap-2">
-            <button
-              type="button"
-              onClick={loadMorePhotos}
-              disabled={loadingMore}
-              className="px-6 py-2.5 rounded-full bg-white border border-[#f0e4dc] text-[#554c4c] hover:bg-[#fcf5f1] font-medium text-xs md:text-sm shadow-sm transition-colors flex items-center gap-2 cursor-pointer disabled:opacity-50"
-            >
-              {loadingMore ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin text-[#a07171]" />
-                  Loading next page...
-                </>
-              ) : (
-                "Load More Photos"
-              )}
-            </button>
+          <div className="flex flex-col items-center justify-center my-8 gap-3">
+            <div className="flex flex-wrap items-center justify-center gap-3">
+              <button
+                type="button"
+                onClick={loadMorePhotos}
+                disabled={loadingMore || loadingAll}
+                className="px-6 py-2.5 rounded-full bg-white border border-[#f0e4dc] text-[#554c4c] hover:bg-[#fcf5f1] font-medium text-xs md:text-sm shadow-sm transition-colors flex items-center gap-2 cursor-pointer disabled:opacity-50"
+              >
+                {loadingMore ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin text-[#a07171]" />
+                    Loading next page...
+                  </>
+                ) : (
+                  "Load More Photos"
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={loadAllPhotos}
+                disabled={loadingMore || loadingAll}
+                className="px-6 py-2.5 rounded-full bg-[#a67272] hover:bg-[#8f5e5e] text-white font-medium text-xs md:text-sm shadow-sm transition-colors flex items-center gap-2 cursor-pointer disabled:opacity-60"
+              >
+                {loadingAll ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    {totalCount > photos.length
+                      ? `Loading all (${photos.length}/${totalCount})...`
+                      : `Loading all (${photos.length})...`}
+                  </>
+                ) : (
+                  totalCount > photos.length
+                    ? `Load All Images (${totalCount - photos.length} left)`
+                    : "Load All Images"
+                )}
+              </button>
+            </div>
             {loadMoreError && (
               <p className="text-xs text-rose-500 font-medium flex items-center gap-1.5 mt-1">
                 <AlertCircle className="w-3.5 h-3.5" />

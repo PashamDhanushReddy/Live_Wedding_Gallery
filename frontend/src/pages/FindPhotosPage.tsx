@@ -1,5 +1,5 @@
-import { useState, useEffect, lazy, Suspense } from "react";
-import { UploadCloud, Upload, Camera, Lock, Eye, ScanFace } from "lucide-react";
+import { useState, useEffect, useRef, useCallback, lazy, Suspense } from "react";
+import { UploadCloud, Upload, Camera, Lock, Eye, ScanFace, RefreshCw, AlertCircle, CheckCircle2 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 
 import { API_BASE_URL, WS_BASE_URL, WEDDING_SLUG } from "../config";
@@ -17,12 +17,110 @@ interface Photo {
 
 export default function FindPhotosPage() {
   const [step, setStep] = useState<"upload" | "processing" | "results">("upload");
+  const [inputMode, setInputMode] = useState<"upload" | "camera">("upload");
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [currentPhotoIndex, setCurrentPhotoIndex] = useState(0);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [matchedPhotos, setMatchedPhotos] = useState<Photo[]>([]);
   const [searchMessage, setSearchMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  // Camera state and refs
+  const [cameraActive, setCameraActive] = useState(false);
+  const [cameraStarting, setCameraStarting] = useState(false);
+  const [cameraError, setCameraError] = useState<string | null>(null);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const nativeCameraInputRef = useRef<HTMLInputElement | null>(null);
+  const selectedFileRef = useRef<File | null>(null);
+
+  const stopCamera = useCallback(() => {
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((track) => track.stop());
+      streamRef.current = null;
+    }
+    if (videoRef.current) {
+      videoRef.current.srcObject = null;
+    }
+    setCameraActive(false);
+    setCameraStarting(false);
+  }, []);
+
+  const startCamera = useCallback(async () => {
+    setCameraError(null);
+    setError(null);
+
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      setCameraError("Live browser camera is unavailable on this device/browser. Tap 'Open Device Camera' below.");
+      return;
+    }
+
+    stopCamera();
+    setCameraStarting(true);
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: {
+          facingMode: "user",
+          width: { ideal: 1280 },
+          height: { ideal: 720 },
+        },
+        audio: false,
+      });
+
+      streamRef.current = stream;
+      setCameraActive(true);
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream;
+        await videoRef.current.play().catch(() => {});
+      }
+    } catch (err: any) {
+      const msg =
+        err?.name === "NotAllowedError" || err?.name === "PermissionDeniedError"
+          ? "Camera permission was denied. Allow camera access or tap 'Open Device Camera' below."
+          : err?.name === "NotFoundError"
+            ? "No camera detected. Use 'Open Device Camera' or upload a selfie."
+            : "Could not start live camera preview. Tap 'Open Device Camera' below.";
+      setCameraError(msg);
+      stopCamera();
+    } finally {
+      setCameraStarting(false);
+    }
+  }, [stopCamera]);
+
+  // Attach active stream whenever video element mounts or stream changes
+  useEffect(() => {
+    if (cameraActive && videoRef.current && streamRef.current) {
+      if (videoRef.current.srcObject !== streamRef.current) {
+        videoRef.current.srcObject = streamRef.current;
+      }
+      videoRef.current.play().catch(() => {});
+    }
+  }, [cameraActive, inputMode, step]);
+
+  // Clean up camera hardware on unmount or leaving upload step
+  useEffect(() => {
+    if (step !== "upload" || inputMode !== "camera") {
+      stopCamera();
+    }
+    return () => {
+      stopCamera();
+    };
+  }, [step, inputMode, stopCamera]);
+
+  // Manage preview object URL lifecycle
+  useEffect(() => {
+    selectedFileRef.current = selectedFile;
+    if (!selectedFile) {
+      setPreviewUrl(null);
+      return;
+    }
+    const objectUrl = URL.createObjectURL(selectedFile);
+    setPreviewUrl(objectUrl);
+    return () => URL.revokeObjectURL(objectUrl);
+  }, [selectedFile]);
 
   useEffect(() => {
     if (step !== "results") return;
@@ -60,19 +158,63 @@ export default function FindPhotosPage() {
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
       setSelectedFile(e.target.files[0]);
+      setError(null);
+      setCameraError(null);
+      stopCamera();
     }
+    e.target.value = "";
   };
 
-  const handleUploadClick = async (silent = false) => {
-    if (!selectedFile) return;
-    
+  const handleCapturePhoto = () => {
+    const video = videoRef.current;
+    const canvas = canvasRef.current;
+    if (!video || !canvas) return;
+
+    const width = video.videoWidth || 640;
+    const height = video.videoHeight || 480;
+    canvas.width = width;
+    canvas.height = height;
+
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    // Mirror horizontally to match front-facing preview
+    ctx.save();
+    ctx.translate(width, 0);
+    ctx.scale(-1, 1);
+    ctx.drawImage(video, 0, 0, width, height);
+    ctx.restore();
+
+    canvas.toBlob(
+      (blob) => {
+        if (!blob) {
+          setCameraError("Failed to capture photo. Please try again.");
+          return;
+        }
+        const capturedFile = new File([blob], `selfie-${Date.now()}.jpg`, {
+          type: "image/jpeg",
+        });
+        setSelectedFile(capturedFile);
+        setError(null);
+        stopCamera();
+      },
+      "image/jpeg",
+      0.92
+    );
+  };
+
+  const handleUploadClick = useCallback(async (silent = false) => {
+    const fileToSend = selectedFileRef.current || selectedFile;
+    if (!fileToSend) return;
+
+    stopCamera();
     if (!silent) {
       setStep("processing");
       setError(null);
     }
-    
+
     const formData = new FormData();
-    formData.append("file", selectedFile);
+    formData.append("file", fileToSend);
     
     try {
       const res = await fetch(`${API_BASE_URL}/weddings/${WEDDING_SLUG}/search/`, {
@@ -102,7 +244,7 @@ export default function FindPhotosPage() {
       setError(err.message);
       setStep("upload");
     }
-  };
+  }, [selectedFile, stopCamera]);
 
   const [progress, setProgress] = useState(0);
 
@@ -157,54 +299,205 @@ export default function FindPhotosPage() {
 
               <div className="bg-white rounded-2xl shadow-sm border border-border overflow-hidden">
                 <div className="flex border-b border-border">
-                  <button className="flex-1 py-4 flex items-center justify-center gap-2 font-medium text-primary border-b-2 border-primary bg-secondary/30">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setInputMode("upload");
+                      setCameraError(null);
+                      stopCamera();
+                    }}
+                    className={`flex-1 py-4 flex items-center justify-center gap-2 font-medium transition-colors cursor-pointer ${
+                      inputMode === "upload"
+                        ? "text-primary border-b-2 border-primary bg-secondary/30"
+                        : "text-muted-foreground hover:bg-secondary/50"
+                    }`}
+                  >
                     <UploadCloud className="w-5 h-5" />
                     Upload Selfie
                   </button>
-                  <button className="flex-1 py-4 flex items-center justify-center gap-2 font-medium text-muted-foreground hover:bg-secondary/50">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setInputMode("camera");
+                      setSelectedFile(null);
+                      setError(null);
+                      startCamera();
+                    }}
+                    className={`flex-1 py-4 flex items-center justify-center gap-2 font-medium transition-colors cursor-pointer ${
+                      inputMode === "camera"
+                        ? "text-primary border-b-2 border-primary bg-secondary/30"
+                        : "text-muted-foreground hover:bg-secondary/50"
+                    }`}
+                  >
                     <Camera className="w-5 h-5" />
                     Take a Photo
                   </button>
                 </div>
 
-                <div className="p-8">
-                  <div className="border-2 border-dashed border-primary/30 rounded-3xl p-12 bg-white/50 backdrop-blur-sm relative overflow-hidden group">
-                    <input 
-                      type="file" 
-                      className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10" 
-                      accept="image/jpeg,image/png,image/webp"
-                      onChange={handleFileSelect}
-                    />
-                    
-                    <div className="flex flex-col items-center text-center space-y-4">
-                      <div className="w-20 h-20 bg-primary/10 rounded-full flex items-center justify-center group-hover:scale-110 transition-transform duration-300">
-                        <Upload className="w-8 h-8 text-primary" />
+                <div className="p-5 sm:p-8">
+                  {inputMode === "upload" ? (
+                    <div className="border-2 border-dashed border-primary/30 rounded-3xl p-6 sm:p-10 bg-white/50 backdrop-blur-sm relative overflow-hidden group">
+                      <input
+                        type="file"
+                        className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10"
+                        accept="image/jpeg,image/png,image/webp"
+                        onChange={handleFileSelect}
+                      />
+
+                      <div className="flex flex-col items-center text-center space-y-4">
+                        {previewUrl ? (
+                          <div className="w-28 h-28 rounded-2xl overflow-hidden border-2 border-primary/30 shadow-sm">
+                            <img src={previewUrl} alt="Selected selfie preview" className="w-full h-full object-cover" />
+                          </div>
+                        ) : (
+                          <div className="w-20 h-20 bg-primary/10 rounded-full flex items-center justify-center group-hover:scale-110 transition-transform duration-300">
+                            <Upload className="w-8 h-8 text-primary" />
+                          </div>
+                        )}
+
+                        <div>
+                          <h3 className="text-lg sm:text-xl font-serif text-foreground mb-2 break-all">
+                            {selectedFile ? selectedFile.name : "Tap to upload a selfie"}
+                          </h3>
+                          <p className="text-muted-foreground text-xs sm:text-sm">
+                            Supports JPG, PNG, WEBP (Max 10MB)
+                          </p>
+                        </div>
+
+                        {error && (
+                          <div className="text-red-500 text-sm mt-2 bg-red-50 px-4 py-2 rounded-lg">
+                            {error}
+                          </div>
+                        )}
+
+                        <button
+                          type="button"
+                          onClick={() => handleUploadClick(false)}
+                          disabled={!selectedFile}
+                          className="mt-4 bg-primary text-primary-foreground px-8 py-3 rounded-full font-medium hover:bg-primary/90 transition-colors shadow-sm disabled:opacity-50 disabled:cursor-not-allowed relative z-20 cursor-pointer"
+                        >
+                          Find My Photos
+                        </button>
                       </div>
-                      
-                      <div>
-                        <h3 className="text-xl font-serif text-foreground mb-2">
-                          {selectedFile ? selectedFile.name : "Tap to upload or take a selfie"}
-                        </h3>
-                        <p className="text-muted-foreground text-sm">
-                          Supports JPG, PNG, WEBP (Max 10MB)
-                        </p>
-                      </div>
-                      
-                      {error && (
-                        <div className="text-red-500 text-sm mt-4 bg-red-50 px-4 py-2 rounded-lg">
-                          {error}
+                    </div>
+                  ) : (
+                    <div className="space-y-4 text-center">
+                      <input
+                        ref={nativeCameraInputRef}
+                        type="file"
+                        accept="image/*"
+                        capture="user"
+                        className="hidden"
+                        onChange={handleFileSelect}
+                      />
+                      <canvas ref={canvasRef} className="hidden" />
+
+                      {previewUrl ? (
+                        <div className="space-y-4">
+                          <div className="relative mx-auto w-full max-w-sm aspect-[4/3] rounded-2xl overflow-hidden border border-border bg-black shadow-sm">
+                            <img src={previewUrl} alt="Captured selfie" className="w-full h-full object-cover" />
+                            <div className="absolute top-3 right-3 bg-emerald-600 text-white text-xs font-medium px-2.5 py-1 rounded-full flex items-center gap-1 shadow">
+                              <CheckCircle2 className="w-3.5 h-3.5" />
+                              Ready
+                            </div>
+                          </div>
+
+                          {error && (
+                            <div className="text-red-500 text-sm bg-red-50 px-4 py-2 rounded-lg">
+                              {error}
+                            </div>
+                          )}
+
+                          <div className="flex flex-wrap items-center justify-center gap-3">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSelectedFile(null);
+                                setError(null);
+                                startCamera();
+                              }}
+                              className="px-5 py-2.5 rounded-full border border-border text-foreground hover:bg-secondary/50 text-sm font-medium flex items-center gap-2 cursor-pointer"
+                            >
+                              <RefreshCw className="w-4 h-4" />
+                              Retake
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleUploadClick(false)}
+                              className="bg-primary text-primary-foreground px-8 py-2.5 rounded-full font-medium hover:bg-primary/90 transition-colors shadow-sm text-sm cursor-pointer"
+                            >
+                              Find My Photos
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="space-y-4">
+                          <div className="relative mx-auto w-full max-w-sm aspect-[4/3] rounded-2xl overflow-hidden border border-border bg-neutral-950 flex items-center justify-center">
+                            <video
+                              ref={videoRef}
+                              playsInline
+                              autoPlay
+                              muted
+                              className={`w-full h-full object-cover -scale-x-100 ${cameraActive ? "block" : "hidden"}`}
+                            />
+
+                            {!cameraActive && (
+                              <div className="p-6 text-center text-white/80 space-y-3">
+                                <Camera className="w-10 h-10 mx-auto text-primary" />
+                                <p className="text-sm">
+                                  {cameraStarting ? "Starting camera..." : "Camera preview is not active"}
+                                </p>
+                              </div>
+                            )}
+                          </div>
+
+                          {cameraError && (
+                            <div className="text-amber-800 bg-amber-50 border border-amber-200 text-xs sm:text-sm px-4 py-2.5 rounded-xl flex items-start gap-2 text-left">
+                              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-amber-600" />
+                              <span>{cameraError}</span>
+                            </div>
+                          )}
+
+                          {error && (
+                            <div className="text-red-500 text-sm bg-red-50 px-4 py-2 rounded-lg">
+                              {error}
+                            </div>
+                          )}
+
+                          <div className="flex flex-wrap items-center justify-center gap-3">
+                            {cameraActive ? (
+                              <button
+                                type="button"
+                                onClick={handleCapturePhoto}
+                                className="bg-primary text-primary-foreground px-7 py-3 rounded-full font-medium hover:bg-primary/90 transition-colors shadow-sm flex items-center gap-2 text-sm cursor-pointer"
+                              >
+                                <Camera className="w-4 h-4" />
+                                Capture Photo
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={startCamera}
+                                disabled={cameraStarting}
+                                className="bg-primary text-primary-foreground px-6 py-2.5 rounded-full font-medium hover:bg-primary/90 transition-colors shadow-sm flex items-center gap-2 text-sm cursor-pointer disabled:opacity-60"
+                              >
+                                <Camera className="w-4 h-4" />
+                                {cameraStarting ? "Opening..." : "Start Camera"}
+                              </button>
+                            )}
+
+                            <button
+                              type="button"
+                              onClick={() => nativeCameraInputRef.current?.click()}
+                              className="px-5 py-2.5 rounded-full border border-border text-foreground hover:bg-secondary/50 text-sm font-medium cursor-pointer"
+                            >
+                              Open Device Camera
+                            </button>
+                          </div>
                         </div>
                       )}
-
-                      <button 
-                        onClick={() => handleUploadClick(false)}
-                        disabled={!selectedFile}
-                        className="mt-6 bg-primary text-primary-foreground px-8 py-3 rounded-full font-medium hover:bg-primary/90 transition-colors shadow-sm disabled:opacity-50 disabled:cursor-not-allowed relative z-20"
-                      >
-                        Find My Photos
-                      </button>
                     </div>
-                  </div>
+                  )}
                 </div>
               </div>
 
