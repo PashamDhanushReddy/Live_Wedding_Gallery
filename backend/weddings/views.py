@@ -125,8 +125,15 @@ class GalleryLoginView(APIView):
         username = str(request.data.get('username') or '').strip()
         password = str(request.data.get('password') or '')
 
-        expected_user = getattr(settings, 'GALLERY_ACCESS_USERNAME', 'prathyushasandeep')
-        expected_pass = getattr(settings, 'GALLERY_ACCESS_PASSWORD', '21sandyprathyu30')
+        expected_user = getattr(settings, 'GALLERY_ACCESS_USERNAME', '')
+        expected_pass = getattr(settings, 'GALLERY_ACCESS_PASSWORD', '')
+
+        if not expected_user or not expected_pass:
+            logger.error("Gallery login attempted while GALLERY_ACCESS_USERNAME/PASSWORD are not configured.")
+            return Response(
+                {'status': 'error', 'message': 'Gallery login is not configured on the server.'},
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
 
         is_gallery_cred_valid = (
             hmac.compare_digest(username.encode('utf-8'), expected_user.encode('utf-8'))

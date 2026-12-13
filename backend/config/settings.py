@@ -389,9 +389,9 @@ FACE_SEARCH_MAX_RESULTS = int(os.environ.get('FACE_SEARCH_MAX_RESULTS', '150'))
 CLOUDINARY_MAX_STORAGE_KB = int(os.environ.get('CLOUDINARY_MAX_STORAGE_KB', '750'))
 CLOUDINARY_MAX_DIMENSION = int(os.environ.get('CLOUDINARY_MAX_DIMENSION', '2560'))
 
-# Public Gallery Viewer Gate Credentials
-GALLERY_ACCESS_USERNAME = os.environ.get('GALLERY_ACCESS_USERNAME', 'prathyushasandeep')
-GALLERY_ACCESS_PASSWORD = os.environ.get('GALLERY_ACCESS_PASSWORD', '21sandyprathyu30')
+# Public Gallery Viewer Gate Credentials (configured strictly via environment variables)
+GALLERY_ACCESS_USERNAME = os.environ.get('GALLERY_ACCESS_USERNAME', '')
+GALLERY_ACCESS_PASSWORD = os.environ.get('GALLERY_ACCESS_PASSWORD', '')
 
 cloudinary.config(
   cloud_name=os.environ.get('CLOUDINARY_CLOUD_NAME', ''),

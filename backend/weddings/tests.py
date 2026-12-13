@@ -16,7 +16,7 @@ import django
 os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'config.settings')
 django.setup()
 
-from django.test import SimpleTestCase
+from django.test import SimpleTestCase, override_settings
 from django.utils import timezone
 from rest_framework.test import APIRequestFactory
 from rest_framework import status
@@ -143,6 +143,10 @@ class WeddingViewAuthorizationAndFilteringTests(SimpleTestCase):
         self.assertEqual(resp.status_code, status.HTTP_401_UNAUTHORIZED)
         self.assertEqual(resp.data['code'], 'GALLERY_LOGIN_REQUIRED')
 
+    @override_settings(
+        GALLERY_ACCESS_USERNAME='test-gallery-user',
+        GALLERY_ACCESS_PASSWORD='test-gallery-pass',
+    )
     @patch('weddings.views.get_object_or_404')
     def test_gallery_login_and_token_access(self, mock_get_wedding):
         """Valid gallery login issues a scoped token that unlocks WeddingPhotosView."""
@@ -152,7 +156,7 @@ class WeddingViewAuthorizationAndFilteringTests(SimpleTestCase):
         login_view = GalleryLoginView.as_view()
         bad_req = self.factory.post(
             '/api/weddings/test-slug/gallery-login/',
-            {'username': 'prathyushasandeep', 'password': 'wrong'},
+            {'username': 'test-gallery-user', 'password': 'wrong'},
             format='json',
         )
         bad_resp = login_view(bad_req, slug='test-slug')
@@ -160,7 +164,7 @@ class WeddingViewAuthorizationAndFilteringTests(SimpleTestCase):
 
         good_req = self.factory.post(
             '/api/weddings/test-slug/gallery-login/',
-            {'username': 'prathyushasandeep', 'password': '21sandyprathyu30'},
+            {'username': 'test-gallery-user', 'password': 'test-gallery-pass'},
             format='json',
         )
         good_resp = login_view(good_req, slug='test-slug')
@@ -187,6 +191,21 @@ class WeddingViewAuthorizationAndFilteringTests(SimpleTestCase):
             del_req = self.factory.delete('/api/weddings/test-slug/photographer/99/', HTTP_X_GALLERY_TOKEN=gallery_token)
             del_resp = PhotoDeleteView.as_view()(del_req, slug='test-slug', pk=99)
             self.assertEqual(del_resp.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    @override_settings(GALLERY_ACCESS_USERNAME='', GALLERY_ACCESS_PASSWORD='')
+    @patch('weddings.views.get_object_or_404')
+    def test_gallery_login_fails_closed_when_unconfigured(self, mock_get_wedding):
+        """Gallery login must fail closed with 503 if env credentials are not configured."""
+        mock_wedding = MagicMock(id=1, slug='test-slug', is_active=True)
+        mock_get_wedding.return_value = mock_wedding
+
+        req = self.factory.post(
+            '/api/weddings/test-slug/gallery-login/',
+            {'username': 'anyone', 'password': 'any'},
+            format='json',
+        )
+        resp = GalleryLoginView.as_view()(req, slug='test-slug')
+        self.assertEqual(resp.status_code, status.HTTP_503_SERVICE_UNAVAILABLE)
 
     @patch('photos.views.authenticate_photographer_or_device')
     @patch('weddings.views.get_object_or_404')
