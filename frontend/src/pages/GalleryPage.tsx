@@ -294,7 +294,7 @@ export default function GalleryPage() {
 
   if (!isAuthorized) {
     return (
-      <div className="min-h-screen relative overflow-hidden bg-gradient-to-b from-[#fffaf7] to-[#fcfaf8] flex items-center justify-center px-4 pt-20 pb-12">
+      <div className="min-h-[100dvh] relative overflow-x-hidden bg-gradient-to-b from-[#fffaf7] to-[#fcfaf8] flex items-center justify-center px-4 pt-20 pb-12">
         <div
           className="absolute inset-0 w-full h-full bg-no-repeat bg-[length:100%_100%] opacity-40 pointer-events-none hidden md:block"
           style={{ backgroundImage: `url(${bgImage})` }}
@@ -407,7 +407,7 @@ export default function GalleryPage() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-[#fffaf7] to-[#fcfaf8] pb-12">
+    <div className="min-h-[100dvh] overflow-x-hidden bg-gradient-to-b from-[#fffaf7] to-[#fcfaf8] pb-12">
       {/* Header Wrapper with Floral Background */}
       <div className="relative w-full z-10 pt-16 md:pt-24 pb-4">
 
@@ -478,7 +478,7 @@ export default function GalleryPage() {
 
             {/* Live Count & Status Pill */}
             <div className="mt-6 flex justify-center">
-              <div className="bg-[#fcf5f1] rounded-full px-5 py-2.5 flex items-center gap-3 md:gap-4 border border-[#f0e4dc] shadow-sm">
+              <div className="bg-[#fcf5f1] rounded-2xl sm:rounded-full px-4 sm:px-5 py-2 sm:py-2.5 flex flex-wrap items-center justify-center gap-2.5 sm:gap-4 border border-[#f0e4dc] shadow-sm max-w-full">
                 {isLive ? (
                   <div className="flex items-center gap-1.5 text-[#e03131] text-[11px] font-bold tracking-wider">
                     <span className="relative flex h-2 w-2">

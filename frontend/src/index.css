@@ -31,6 +31,8 @@
   
   html, body {
     touch-action: manipulation;
+    overflow-x: clip;
+    -webkit-overflow-scrolling: touch;
   }
 
   body {
@@ -57,4 +59,13 @@
 
 .animate-shimmer {
   animation: shimmer 1.8s infinite;
+}
+
+.hide-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.hide-scrollbar::-webkit-scrollbar {
+  display: none;
 }

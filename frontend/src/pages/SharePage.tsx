@@ -40,7 +40,7 @@ export default function SharePage() {
   };
 
   return (
-    <div className="container mx-auto px-4 py-16 max-w-3xl min-h-[calc(100vh-5rem)] flex flex-col justify-center">
+    <div className="container mx-auto px-4 pt-24 pb-16 max-w-3xl min-h-[100dvh] flex flex-col justify-center">
       <div className="text-center mb-10">
         <h1 className="text-4xl md:text-5xl font-serif text-foreground mb-4">
           Share The Joy
@@ -74,11 +74,11 @@ export default function SharePage() {
             type="text" 
             readOnly 
             value={url} 
-            className="flex-1 bg-transparent border-none outline-none text-foreground text-sm px-3 truncate"
+            className="flex-1 min-w-0 bg-transparent border-none outline-none text-foreground text-xs sm:text-sm px-2 sm:px-3 truncate"
           />
           <button 
             onClick={handleCopy}
-            className="flex items-center gap-2 bg-background border border-border text-foreground px-4 py-2 rounded-lg text-sm font-medium hover:bg-secondary transition-colors"
+            className="shrink-0 flex items-center gap-1.5 sm:gap-2 bg-background border border-border text-foreground px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-medium hover:bg-secondary transition-colors"
           >
             {copied ? <Check className="w-4 h-4 text-green-500" /> : <Copy className="w-4 h-4" />}
             {copied ? "Copied" : "Copy"}

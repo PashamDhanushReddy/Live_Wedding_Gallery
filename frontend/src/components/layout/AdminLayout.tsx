@@ -26,7 +26,7 @@ export default function AdminLayout() {
   ];
 
   return (
-    <div className="flex h-screen bg-background">
+    <div className="flex flex-col md:flex-row min-h-[100dvh] md:h-[100dvh] bg-background">
       {/* Sidebar */}
       <aside className="w-64 bg-white border-r border-border flex flex-col hidden md:flex">
         <div className="p-6">
@@ -76,17 +76,17 @@ export default function AdminLayout() {
       </aside>
 
       {/* Main Content */}
-      <main className="flex-1 flex flex-col h-screen overflow-hidden bg-[#faf8f6]">
+      <main className="flex-1 flex flex-col min-w-0 md:h-[100dvh] md:overflow-hidden bg-[#faf8f6]">
         {/* Topbar */}
-        <header className="h-20 bg-white border-b border-border flex items-center justify-between px-8 shrink-0">
-          <div>
-            <h2 className="font-semibold text-lg flex items-center gap-2">
+        <header className="min-h-16 md:h-20 py-3 md:py-0 bg-white border-b border-border flex items-center justify-between px-4 md:px-8 shrink-0 gap-3">
+          <div className="min-w-0">
+            <h2 className="font-semibold text-sm sm:text-lg flex items-center gap-2 truncate">
               Sandeep Reddy <span className="text-primary text-xs">❤️</span> Prathyusha Reddy
             </h2>
-            <p className="text-xs text-muted-foreground">November 21, 2026 | Nizamabad, Telangana</p>
+            <p className="text-[11px] sm:text-xs text-muted-foreground truncate">November 21, 2026 | Nizamabad, Telangana</p>
           </div>
 
-          <div className="flex items-center gap-6">
+          <div className="flex items-center gap-3 sm:gap-6 shrink-0">
             <button className="relative text-foreground hover:text-primary transition-colors">
               <Bell className="w-5 h-5" />
               <span className="absolute top-0 right-0 w-2 h-2 bg-red-500 rounded-full border border-white"></span>
@@ -94,16 +94,37 @@ export default function AdminLayout() {
             <Link 
               to="/" 
               target="_blank"
-              className="flex items-center gap-2 bg-primary/10 text-primary px-4 py-2 rounded-lg text-sm font-medium hover:bg-primary/20 transition-colors"
+              className="flex items-center gap-1.5 sm:gap-2 bg-primary/10 text-primary px-3 sm:px-4 py-1.5 sm:py-2 rounded-lg text-xs sm:text-sm font-medium hover:bg-primary/20 transition-colors"
             >
-              View Live Site
+              <span className="hidden sm:inline">View Live Site</span>
+              <span className="sm:hidden">Live</span>
               <ExternalLink className="w-4 h-4" />
             </Link>
           </div>
         </header>
 
+        {/* Mobile Admin Nav */}
+        <nav className="md:hidden flex items-center gap-1.5 px-3 py-2 bg-white border-b border-border overflow-x-auto hide-scrollbar shrink-0">
+          {navItems.map((item) => {
+            const isActive = location.pathname === item.path;
+            return (
+              <Link
+                key={item.name}
+                to={item.path}
+                className={`px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-colors ${
+                  isActive
+                    ? "bg-primary text-primary-foreground"
+                    : "text-foreground bg-secondary/40 hover:bg-secondary"
+                }`}
+              >
+                {item.name}
+              </Link>
+            );
+          })}
+        </nav>
+
         {/* Page Content */}
-        <div className="flex-1 overflow-auto p-8">
+        <div className="flex-1 md:overflow-auto p-4 md:p-8">
           <Outlet />
         </div>
       </main>

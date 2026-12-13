@@ -6,7 +6,7 @@ import weddingLogo from "../assets/wedding-logo.png";
 
 export default function LandingPage() {
   return (
-    <div className="min-h-screen relative overflow-hidden bg-[#faf7f5]">
+    <div className="min-h-[100dvh] relative overflow-x-hidden bg-[#faf7f5]">
       {/* Background for Desktop */}
       <div 
         className="absolute inset-0 w-full h-full bg-no-repeat bg-[length:100%_100%] opacity-40 z-0 pointer-events-none hidden md:block"
@@ -19,7 +19,7 @@ export default function LandingPage() {
         style={{ backgroundImage: `url(${mobileBg})` }}
       ></div>
 
-      <div className="relative z-10 container mx-auto px-6 pt-20 md:pt-28 pb-16 min-h-[90vh] flex flex-col items-center justify-start text-center">
+      <div className="relative z-10 container mx-auto px-4 sm:px-6 pt-20 md:pt-28 pb-16 min-h-[90dvh] flex flex-col items-center justify-start text-center">
         
         {/* Emblem / Wedding Logo */}
         <div className="mb-4">
@@ -41,10 +41,10 @@ export default function LandingPage() {
         
         {/* Names */}
         <div className="relative mb-4 md:mb-6">
-          <h1 className="text-5xl md:text-7xl font-serif text-[#2d2626] leading-tight flex flex-col">
-            <span className="mb-[-10px] md:mb-[-20px] z-10">Sandeep Reddy</span>
-            <span className="italic text-4xl md:text-6xl text-[#a07171] font-serif z-0 my-2">&amp;</span>
-            <span className="mt-[-10px] md:mt-[-20px] z-10">Prathyusha Reddy</span>
+          <h1 className="text-4xl sm:text-5xl md:text-7xl font-serif text-[#2d2626] leading-tight flex flex-col">
+            <span className="mb-[-6px] sm:mb-[-10px] md:mb-[-20px] z-10">Sandeep Reddy</span>
+            <span className="italic text-3xl sm:text-4xl md:text-6xl text-[#a07171] font-serif z-0 my-1.5 sm:my-2">&amp;</span>
+            <span className="mt-[-6px] sm:mt-[-10px] md:mt-[-20px] z-10">Prathyusha Reddy</span>
           </h1>
 
           {/* Floating side text (hidden on very small screens, visible on md+) */}

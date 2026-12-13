@@ -91,7 +91,7 @@ export default function Header() {
             initial={{ opacity: 0, height: 0 }}
             animate={{ opacity: 1, height: "auto" }}
             exit={{ opacity: 0, height: 0 }}
-            className="md:hidden border-t border-border bg-background"
+            className="md:hidden border-t border-border bg-background max-h-[calc(100dvh-3.5rem)] overflow-y-auto"
           >
             <nav className="flex flex-col p-4">
               {navLinks.map((link) => (

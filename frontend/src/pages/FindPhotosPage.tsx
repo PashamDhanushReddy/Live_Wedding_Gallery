@@ -123,24 +123,24 @@ export default function FindPhotosPage() {
   }, [step]);
 
   return (
-    <div className="flex flex-col md:flex-row min-h-[calc(100vh-5rem)] bg-background">
+    <div className="flex flex-col md:flex-row min-h-[100dvh] pt-14 md:pt-16 bg-background overflow-x-hidden">
       {/* Left side Image - Hidden on mobile results page to save space */}
-      <div className={`w-full md:w-1/3 lg:w-2/5 h-64 md:h-auto relative ${step === 'results' ? 'hidden md:block' : ''}`}>
+      <div className={`w-full md:w-1/3 lg:w-2/5 h-52 sm:h-64 md:h-auto relative ${step === 'results' ? 'hidden md:block' : ''}`}>
         <img 
           src="https://images.unsplash.com/photo-1519225421980-715cb0215aed?auto=format&fit=crop&q=80&w=1200" 
           alt="Couple smiling" 
           className="w-full h-full object-cover"
         />
-        <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent flex flex-col justify-end p-8">
-          <p className="text-white font-serif italic text-4xl mb-2">Every guest</p>
-          <p className="text-white font-serif text-3xl mb-4">has a story here</p>
-          <div className="w-8 h-px bg-white/50 mb-4"></div>
-          <p className="text-white/80 text-sm">Find the moments where you belong</p>
+        <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent flex flex-col justify-end p-5 sm:p-8">
+          <p className="text-white font-serif italic text-2xl sm:text-3xl md:text-4xl mb-1 sm:mb-2">Every guest</p>
+          <p className="text-white font-serif text-xl sm:text-2xl md:text-3xl mb-3 sm:mb-4">has a story here</p>
+          <div className="w-8 h-px bg-white/50 mb-3 sm:mb-4"></div>
+          <p className="text-white/80 text-xs sm:text-sm">Find the moments where you belong</p>
         </div>
       </div>
 
       {/* Right side content */}
-      <div className="flex-1 p-6 md:p-12 flex flex-col items-center justify-center relative overflow-y-auto">
+      <div className="flex-1 p-4 sm:p-6 md:p-12 flex flex-col items-center justify-center relative">
         <AnimatePresence mode="wait">
           {step === "upload" && (
             <motion.div

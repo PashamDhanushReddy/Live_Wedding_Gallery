@@ -2,7 +2,7 @@ import { ExternalLink, Heart, Code } from "lucide-react";
 
 export default function AboutPage() {
   return (
-    <div className="container mx-auto px-4 py-16 max-w-4xl min-h-[calc(100vh-5rem)] flex flex-col justify-center">
+    <div className="container mx-auto px-4 pt-24 pb-16 max-w-4xl min-h-[100dvh] flex flex-col justify-center">
       <div className="text-center mb-12">
         <h1 className="text-4xl md:text-5xl font-serif text-foreground mb-4">
           About The App
