@@ -1,8 +1,15 @@
 import { useState, useEffect, useCallback, useRef, useMemo, lazy, Suspense } from "react";
-import { Loader2, Calendar, MapPin, Heart, Grid, Crown, AlertCircle, RefreshCw, Search, X } from "lucide-react";
+import { Link } from "react-router-dom";
+import { Loader2, Calendar, MapPin, Heart, Grid, Crown, AlertCircle, RefreshCw, Search, X, Lock, User, Eye, EyeOff, LogOut } from "lucide-react";
 import { API_BASE_URL, WEDDING_SLUG } from "../config";
 import { useWeddingRealtime } from "../hooks/useWeddingRealtime";
 import { useDebounce } from "../hooks/useDebounce";
+import {
+  GALLERY_TOKEN_KEY,
+  clearGalleryToken,
+  getGalleryAuthHeaders,
+  hasGalleryAccess,
+} from "../utils/galleryAuth";
 import GalleryPhotoCard, { type GalleryPhotoItem } from "../components/ui/GalleryPhotoCard";
 import PhotoGridSkeleton from "../components/ui/PhotoGridSkeleton";
 
@@ -35,6 +42,13 @@ interface TabCacheEntry {
 }
 
 export default function GalleryPage() {
+  const [isAuthorized, setIsAuthorized] = useState<boolean>(() => hasGalleryAccess());
+  const [loginUsername, setLoginUsername] = useState("");
+  const [loginPassword, setLoginPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [loginLoading, setLoginLoading] = useState(false);
+  const [loginError, setLoginError] = useState<string | null>(null);
+
   const [activeTab, setActiveTab] = useState("All");
   const [searchQuery, setSearchQuery] = useState("");
   const debouncedSearch = useDebounce(searchQuery, 350);
@@ -69,6 +83,11 @@ export default function GalleryPage() {
 
   // Fetch photos for current category/folder and search query
   const fetchPhotos = useCallback(async (isInitial = false) => {
+    if (!isAuthorized) {
+      setLoading(false);
+      return;
+    }
+
     const cacheKey = `${activeTab}__${debouncedSearch.trim()}`;
 
     // Serve from cache if available within 60s and not explicit retry
@@ -101,8 +120,18 @@ export default function GalleryPage() {
 
       const queryStr = params.toString() ? `?${params.toString()}` : "";
       const res = await fetch(`${API_BASE_URL}/weddings/${WEDDING_SLUG}/photos/${queryStr}`, {
-        signal: abortController.signal
+        signal: abortController.signal,
+        headers: getGalleryAuthHeaders(),
       });
+
+      if (res.status === 401 || res.status === 403) {
+        clearGalleryToken();
+        tabCacheRef.current.clear();
+        setPhotos([]);
+        setIsAuthorized(false);
+        setLoginError("Please sign in to access the wedding gallery.");
+        return;
+      }
 
       if (!res.ok) {
         throw new Error(`Server returned ${res.status}: Failed to load photos.`);
@@ -131,20 +160,32 @@ export default function GalleryPage() {
     } finally {
       setLoading(false);
     }
-  }, [activeTab, debouncedSearch]);
+  }, [activeTab, debouncedSearch, isAuthorized]);
 
   useEffect(() => {
-    fetchPhotos(false);
-  }, [fetchPhotos]);
+    if (isAuthorized) {
+      fetchPhotos(false);
+    }
+  }, [fetchPhotos, isAuthorized]);
 
   // Load next cursor page
   const loadMorePhotos = useCallback(async () => {
-    if (!nextPageUrl || loadingMore) return;
+    if (!nextPageUrl || loadingMore || !isAuthorized) return;
     setLoadingMore(true);
     setLoadMoreError(null);
 
     try {
-      const res = await fetch(nextPageUrl);
+      const res = await fetch(nextPageUrl, {
+        headers: getGalleryAuthHeaders(),
+      });
+      if (res.status === 401 || res.status === 403) {
+        clearGalleryToken();
+        tabCacheRef.current.clear();
+        setPhotos([]);
+        setIsAuthorized(false);
+        setLoginError("Session expired. Please sign in again.");
+        return;
+      }
       if (!res.ok) {
         throw new Error(`Failed to load page: ${res.status}`);
       }
@@ -174,7 +215,46 @@ export default function GalleryPage() {
     } finally {
       setLoadingMore(false);
     }
-  }, [nextPageUrl, loadingMore, activeTab, debouncedSearch]);
+  }, [nextPageUrl, loadingMore, activeTab, debouncedSearch, isAuthorized]);
+
+  const handleGalleryLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoginLoading(true);
+    setLoginError(null);
+
+    try {
+      const res = await fetch(`${API_BASE_URL}/weddings/${WEDDING_SLUG}/gallery-login/`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          username: loginUsername.trim(),
+          password: loginPassword,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.token) {
+        localStorage.setItem(GALLERY_TOKEN_KEY, data.token);
+        setLoginPassword("");
+        setIsAuthorized(true);
+      } else {
+        setLoginError(data.message || "Invalid username or password.");
+      }
+    } catch {
+      setLoginError("Network error. Please try again.");
+    } finally {
+      setLoginLoading(false);
+    }
+  };
+
+  const handleLockGallery = () => {
+    clearGalleryToken();
+    tabCacheRef.current.clear();
+    setPhotos([]);
+    setNextPageUrl(null);
+    setTotalCount(0);
+    setIsAuthorized(false);
+    setLoginError(null);
+  };
 
   // Real-time synchronization via Django Channels WebSocket with fallback refresh
   const handleNewPhotos = useCallback((newItems: GalleryPhotoItem[]) => {
@@ -196,6 +276,7 @@ export default function GalleryPage() {
   const { connectionStatus, isLive, refresh } = useWeddingRealtime<GalleryPhotoItem>({
     slug: WEDDING_SLUG,
     activeTab,
+    enabled: isAuthorized,
     mapPhoto,
     onNewPhotos: handleNewPhotos,
     onDeletePhoto: handleDeletePhoto,
@@ -210,6 +291,120 @@ export default function GalleryPage() {
   const closeLightbox = useCallback(() => {
     setLightboxOpen(false);
   }, []);
+
+  if (!isAuthorized) {
+    return (
+      <div className="min-h-screen relative overflow-hidden bg-gradient-to-b from-[#fffaf7] to-[#fcfaf8] flex items-center justify-center px-4 pt-20 pb-12">
+        <div
+          className="absolute inset-0 w-full h-full bg-no-repeat bg-[length:100%_100%] opacity-40 pointer-events-none hidden md:block"
+          style={{ backgroundImage: `url(${bgImage})` }}
+        />
+        <div
+          className="absolute inset-0 w-full h-full bg-no-repeat bg-[length:100%_100%] opacity-40 pointer-events-none md:hidden"
+          style={{ backgroundImage: `url(${mobileBg})` }}
+        />
+
+        <div className="relative z-10 w-full max-w-md bg-white/85 backdrop-blur-md border border-[#f0e4dc] rounded-3xl shadow-[0_8px_32px_rgba(160,113,113,0.12)] p-7 sm:p-9">
+          <div className="flex flex-col items-center text-center mb-6">
+            <img
+              src={weddingLogo}
+              alt="Sandeep & Prathyusha Wedding"
+              className="w-20 h-20 object-contain drop-shadow-sm mb-3"
+            />
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#fcf5f1] border border-[#f0e4dc] text-[11px] font-medium uppercase tracking-widest text-[#a07171] mb-2">
+              <Lock className="w-3 h-3" />
+              Private Gallery Access
+            </div>
+            <h1 className="font-serif text-2xl sm:text-3xl text-[#2d2626]">
+              Sandeep &amp; Prathyusha
+            </h1>
+            <p className="text-xs sm:text-sm text-[#736363] mt-1.5">
+              Please sign in to view all wedding photos.
+            </p>
+          </div>
+
+          {loginError && (
+            <div className="mb-4 px-4 py-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs sm:text-sm text-center font-medium">
+              {loginError}
+            </div>
+          )}
+
+          <form onSubmit={handleGalleryLogin} className="space-y-4">
+            <div className="space-y-1.5">
+              <label htmlFor="gallery-username" className="block text-xs font-medium text-[#554c4c] ml-1">
+                Username
+              </label>
+              <div className="relative">
+                <User className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[#a07171]" />
+                <input
+                  id="gallery-username"
+                  type="text"
+                  autoComplete="username"
+                  value={loginUsername}
+                  onChange={(e) => setLoginUsername(e.target.value)}
+                  placeholder="Enter gallery username"
+                  required
+                  className="w-full bg-white border border-[#e6d8d0] rounded-xl pl-10 pr-4 py-2.5 text-sm text-[#2d2626] placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-[#a07171]/30 focus:border-[#a07171]"
+                />
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <label htmlFor="gallery-password" className="block text-xs font-medium text-[#554c4c] ml-1">
+                Password
+              </label>
+              <div className="relative">
+                <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[#a07171]" />
+                <input
+                  id="gallery-password"
+                  type={showPassword ? "text" : "password"}
+                  autoComplete="current-password"
+                  value={loginPassword}
+                  onChange={(e) => setLoginPassword(e.target.value)}
+                  placeholder="Enter password"
+                  required
+                  className="w-full bg-white border border-[#e6d8d0] rounded-xl pl-10 pr-10 py-2.5 text-sm text-[#2d2626] placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-[#a07171]/30 focus:border-[#a07171]"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-stone-400 hover:text-[#554c4c] p-1 cursor-pointer"
+                >
+                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              disabled={loginLoading}
+              className="w-full bg-[#a07171] hover:bg-[#8a5f5f] text-white font-medium py-3 rounded-full transition-all shadow-md flex items-center justify-center gap-2 text-sm cursor-pointer disabled:opacity-60"
+            >
+              {loginLoading ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  Signing in...
+                </>
+              ) : (
+                "Unlock Gallery"
+              )}
+            </button>
+          </form>
+
+          <div className="mt-6 pt-4 border-t border-[#f0e4dc] text-center">
+            <p className="text-xs text-[#736363] mb-2">Only looking for your own photos?</p>
+            <Link
+              to="/find"
+              className="inline-flex items-center justify-center text-xs font-medium text-[#a07171] hover:text-[#8a5f5f] underline underline-offset-4"
+            >
+              Use Find My Photos (Selfie Search)
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-[#fffaf7] to-[#fcfaf8] pb-12">
@@ -312,6 +507,20 @@ export default function GalleryPage() {
                 <p className="text-xs md:text-sm font-medium text-[#554c4c]">
                   <strong className="text-[#2d2626] font-semibold">{totalCount || photos.length}</strong> photos and counting...
                 </p>
+                {localStorage.getItem(GALLERY_TOKEN_KEY) && (
+                  <>
+                    <div className="w-px h-4 bg-[#e6d8d0]"></div>
+                    <button
+                      type="button"
+                      onClick={handleLockGallery}
+                      title="Lock gallery"
+                      className="flex items-center gap-1 text-[11px] font-medium text-[#a07171] hover:text-[#8a5f5f] cursor-pointer"
+                    >
+                      <LogOut className="w-3 h-3" />
+                      Lock
+                    </button>
+                  </>
+                )}
               </div>
             </div>
           </div>

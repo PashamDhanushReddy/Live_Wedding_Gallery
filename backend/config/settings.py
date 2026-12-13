@@ -294,6 +294,7 @@ from corsheaders.defaults import default_headers
 CORS_ALLOW_HEADERS = list(default_headers) + [
     "x-photographer-token",
     "x-device-id",
+    "x-gallery-token",
 ]
 
 CSRF_TRUSTED_ORIGINS = [
@@ -387,6 +388,10 @@ FACE_SEARCH_MAX_RESULTS = int(os.environ.get('FACE_SEARCH_MAX_RESULTS', '150'))
 # Cloudinary Single Free-Account Storage Target (Optimized to fit 10,000 to 20,000 photos in 25 credits)
 CLOUDINARY_MAX_STORAGE_KB = int(os.environ.get('CLOUDINARY_MAX_STORAGE_KB', '750'))
 CLOUDINARY_MAX_DIMENSION = int(os.environ.get('CLOUDINARY_MAX_DIMENSION', '2560'))
+
+# Public Gallery Viewer Gate Credentials
+GALLERY_ACCESS_USERNAME = os.environ.get('GALLERY_ACCESS_USERNAME', 'prathyushasandeep')
+GALLERY_ACCESS_PASSWORD = os.environ.get('GALLERY_ACCESS_PASSWORD', '21sandyprathyu30')
 
 cloudinary.config(
   cloud_name=os.environ.get('CLOUDINARY_CLOUD_NAME', ''),

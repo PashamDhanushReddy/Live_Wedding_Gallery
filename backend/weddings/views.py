@@ -1,4 +1,7 @@
+import hmac
 import threading
+from django.conf import settings
+from django.core import signing
 from django.db import models
 from django.core.cache import cache
 from rest_framework import generics, permissions, status
@@ -76,6 +79,84 @@ class PhotographerLoginView(APIView):
 
         audit_log('LOGIN_FAILED', request=request, wedding_slug=slug, details=f"user={username}", level='warning')
         return Response({'status': 'error', 'message': 'Invalid credentials'}, status=401)
+
+
+GALLERY_TOKEN_SALT = 'gallery-viewer-auth'
+GALLERY_TOKEN_MAX_AGE_SECONDS = 60 * 60 * 24 * 30  # 30 days
+
+
+def verify_gallery_access(request, wedding):
+    """
+    Validates gallery access via signed X-Gallery-Token or photographer/device auth.
+    """
+    gallery_token = request.headers.get('X-Gallery-Token', '').strip()
+    if gallery_token:
+        try:
+            payload = signing.loads(
+                gallery_token,
+                salt=GALLERY_TOKEN_SALT,
+                max_age=GALLERY_TOKEN_MAX_AGE_SECONDS,
+            )
+            if (
+                isinstance(payload, dict)
+                and payload.get('slug') == wedding.slug
+                and payload.get('role') == 'gallery_viewer'
+            ):
+                return True
+        except signing.BadSignature:
+            pass
+
+    from photos.views import authenticate_photographer_or_device
+    is_auth, _, _ = authenticate_photographer_or_device(request, wedding, allow_device=True)
+    return bool(is_auth)
+
+
+class GalleryLoginView(APIView):
+    """
+    Authenticates gallery viewers using the wedding gallery credentials
+    (or active photographer credentials) and issues a scoped signed token
+    that grants read-only access to the gallery listing without granting
+    photographer/admin mutation permissions.
+    """
+    throttle_scope = 'photographer_login'
+
+    def post(self, request, slug):
+        wedding = get_object_or_404(Wedding, slug=slug, is_active=True)
+        username = str(request.data.get('username') or '').strip()
+        password = str(request.data.get('password') or '')
+
+        expected_user = getattr(settings, 'GALLERY_ACCESS_USERNAME', 'prathyushasandeep')
+        expected_pass = getattr(settings, 'GALLERY_ACCESS_PASSWORD', '21sandyprathyu30')
+
+        is_gallery_cred_valid = (
+            hmac.compare_digest(username.encode('utf-8'), expected_user.encode('utf-8'))
+            and hmac.compare_digest(password.encode('utf-8'), expected_pass.encode('utf-8'))
+        )
+
+        if is_gallery_cred_valid:
+            token = signing.dumps(
+                {'slug': wedding.slug, 'role': 'gallery_viewer'},
+                salt=GALLERY_TOKEN_SALT,
+            )
+            audit_log(
+                'GALLERY_LOGIN_SUCCESS',
+                request=request,
+                wedding_slug=slug,
+                details=f"user={username}",
+            )
+            return Response({'status': 'success', 'token': token})
+
+        audit_log(
+            'GALLERY_LOGIN_FAILED',
+            request=request,
+            wedding_slug=slug,
+            details=f"user={username}",
+            level='warning',
+        )
+        return Response(
+            {'status': 'error', 'message': 'Invalid username or password'},
+            status=status.HTTP_401_UNAUTHORIZED,
+        )
 
 class WeddingDetailView(generics.RetrieveAPIView):
     queryset = Wedding.objects.filter(is_active=True)
@@ -179,6 +260,13 @@ class WeddingPhotosView(generics.ListAPIView):
         slug = self.kwargs.get('slug')
         wedding = get_object_or_404(Wedding, slug=slug, is_active=True)
 
+        if not verify_gallery_access(request, wedding):
+            return Response({
+                'status': 'unauthorized',
+                'code': 'GALLERY_LOGIN_REQUIRED',
+                'message': 'Please sign in to view the wedding gallery.'
+            }, status=status.HTTP_401_UNAUTHORIZED)
+
         is_first_page = (
             not request.query_params.get('cursor') and
             not request.query_params.get('date') and
@@ -199,7 +287,7 @@ class WeddingPhotosView(generics.ListAPIView):
             if cached_page is not None:
                 resp = Response(cached_page)
                 resp['Cache-Control'] = 'private, no-cache'
-                resp['Vary'] = 'Authorization'
+                resp['Vary'] = 'Authorization, X-Gallery-Token'
                 resp['X-Cache'] = 'HIT'
                 return resp
 
@@ -226,7 +314,7 @@ class WeddingPhotosView(generics.ListAPIView):
                 serializer = self.get_serializer(page, many=True)
                 response = paginator.get_paginated_response(serializer.data)
                 response['Cache-Control'] = 'private, no-cache'
-                response['Vary'] = 'Authorization'
+                response['Vary'] = 'Authorization, X-Gallery-Token'
                 response['X-Cache'] = 'MISS'
                 if is_first_page:
                     cache.set(first_page_cache_key, response.data, timeout=15)

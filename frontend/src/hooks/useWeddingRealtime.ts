@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { API_BASE_URL, WS_BASE_URL } from '../config';
+import { getGalleryAuthHeaders } from '../utils/galleryAuth';
 
 export type RealtimeStatus = 'connecting' | 'connected' | 'disconnected' | 'fallback';
 
 export interface UseWeddingRealtimeOptions<T> {
   slug: string;
   activeTab: string;
+  enabled?: boolean;
   mapPhoto: (raw: any) => T;
   onNewPhotos: (photos: T[]) => void;
   onDeletePhoto: (photoId: number) => void;
@@ -15,6 +17,7 @@ export interface UseWeddingRealtimeOptions<T> {
 export function useWeddingRealtime<T extends { id: number; category?: string }>({
   slug,
   activeTab,
+  enabled = true,
   mapPhoto,
   onNewPhotos,
   onDeletePhoto,
@@ -58,12 +61,15 @@ export function useWeddingRealtime<T extends { id: number; category?: string }>(
 
   // Clean, debounced fetch of latest photos via paginated API
   const fetchLatestPage = useCallback(async () => {
+    if (!enabled) return;
     try {
       const currentTab = optionsRef.current.activeTab;
       const folderParam = currentTab !== 'All' ? `?folder=${encodeURIComponent(currentTab)}` : '';
       const url = `${API_BASE_URL}/weddings/${optionsRef.current.slug}/photos/${folderParam}`;
 
-      const res = await fetch(url);
+      const res = await fetch(url, {
+        headers: getGalleryAuthHeaders(),
+      });
       if (!res.ok) return;
 
       const data = await res.json();
@@ -266,6 +272,11 @@ export function useWeddingRealtime<T extends { id: number; category?: string }>(
 
   // Initial connection setup & cleanup
   useEffect(() => {
+    if (!enabled) {
+      setConnectionStatus('disconnected');
+      return;
+    }
+
     connectWebSocket();
 
     const handleVisibilityChange = () => {
@@ -292,7 +303,7 @@ export function useWeddingRealtime<T extends { id: number; category?: string }>(
       if (debounceFetchTimerRef.current) clearTimeout(debounceFetchTimerRef.current);
       stopFallbackPolling();
     };
-  }, [connectWebSocket, stopFallbackPolling, fetchLatestPage]);
+  }, [enabled, connectWebSocket, stopFallbackPolling, fetchLatestPage]);
 
   return {
     connectionStatus,

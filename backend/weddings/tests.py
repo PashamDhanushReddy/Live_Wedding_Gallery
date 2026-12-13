@@ -29,6 +29,7 @@ from weddings.views import (
     WeddingDetailView,
     WeddingPhotosView,
     PhotographerLoginView,
+    GalleryLoginView,
     GalleryCursorPagination,
 )
 
@@ -130,21 +131,62 @@ class WeddingViewAuthorizationAndFilteringTests(SimpleTestCase):
         mock_cld_delete.assert_not_called()
 
     @patch('weddings.views.get_object_or_404')
-    def test_wedding_photos_view_public_guest_allowed(self, mock_get_wedding):
-        """Public guests can view gallery photos when public gallery mode is active."""
+    def test_wedding_photos_view_unauthenticated_rejected(self, mock_get_wedding):
+        """Unauthenticated requests cannot list all photos; returns 401 GALLERY_LOGIN_REQUIRED."""
         mock_wedding = MagicMock(id=1, slug='test-slug', is_active=True)
         mock_get_wedding.return_value = mock_wedding
 
         req = self.factory.get('/api/weddings/test-slug/photos/')
         view = WeddingPhotosView.as_view()
+        resp = view(req, slug='test-slug')
+
+        self.assertEqual(resp.status_code, status.HTTP_401_UNAUTHORIZED)
+        self.assertEqual(resp.data['code'], 'GALLERY_LOGIN_REQUIRED')
+
+    @patch('weddings.views.get_object_or_404')
+    def test_gallery_login_and_token_access(self, mock_get_wedding):
+        """Valid gallery login issues a scoped token that unlocks WeddingPhotosView."""
+        mock_wedding = MagicMock(id=1, slug='test-slug', is_active=True)
+        mock_get_wedding.return_value = mock_wedding
+
+        login_view = GalleryLoginView.as_view()
+        bad_req = self.factory.post(
+            '/api/weddings/test-slug/gallery-login/',
+            {'username': 'prathyushasandeep', 'password': 'wrong'},
+            format='json',
+        )
+        bad_resp = login_view(bad_req, slug='test-slug')
+        self.assertEqual(bad_resp.status_code, status.HTTP_401_UNAUTHORIZED)
+
+        good_req = self.factory.post(
+            '/api/weddings/test-slug/gallery-login/',
+            {'username': 'prathyushasandeep', 'password': '21sandyprathyu30'},
+            format='json',
+        )
+        good_resp = login_view(good_req, slug='test-slug')
+        self.assertEqual(good_resp.status_code, status.HTTP_200_OK)
+        gallery_token = good_resp.data['token']
+
+        photos_view = WeddingPhotosView.as_view()
+        photos_req = self.factory.get(
+            '/api/weddings/test-slug/photos/',
+            HTTP_X_GALLERY_TOKEN=gallery_token,
+        )
         with patch.object(WeddingPhotosView, 'get_queryset') as mock_get_qs:
             mock_qs = MagicMock()
             mock_qs.count.return_value = 0
             mock_qs.order_by.return_value = []
             mock_get_qs.return_value = mock_qs
-            resp = view(req, slug='test-slug')
+            photos_resp = photos_view(photos_req, slug='test-slug')
 
-        self.assertEqual(resp.status_code, status.HTTP_200_OK)
+        self.assertEqual(photos_resp.status_code, status.HTTP_200_OK)
+
+        # Gallery token must NOT grant photographer delete permissions
+        from photos.views import PhotoDeleteView
+        with patch('photos.views.get_object_or_404', return_value=mock_wedding):
+            del_req = self.factory.delete('/api/weddings/test-slug/photographer/99/', HTTP_X_GALLERY_TOKEN=gallery_token)
+            del_resp = PhotoDeleteView.as_view()(del_req, slug='test-slug', pk=99)
+            self.assertEqual(del_resp.status_code, status.HTTP_401_UNAUTHORIZED)
 
     @patch('photos.views.authenticate_photographer_or_device')
     @patch('weddings.views.get_object_or_404')
@@ -167,10 +209,11 @@ class WeddingViewAuthorizationAndFilteringTests(SimpleTestCase):
             self.assertIn('Authorization', resp['Vary'])
 
     def test_cors_allows_photographer_headers(self):
-        """CORS preflight must allow custom photographer/device headers."""
+        """CORS preflight must allow custom photographer/device/gallery headers."""
         from django.conf import settings
         self.assertIn('x-photographer-token', settings.CORS_ALLOW_HEADERS)
         self.assertIn('x-device-id', settings.CORS_ALLOW_HEADERS)
+        self.assertIn('x-gallery-token', settings.CORS_ALLOW_HEADERS)
 
 
 class WebSocketConsumerProtocolTests(SimpleTestCase):

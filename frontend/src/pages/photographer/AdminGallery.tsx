@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, lazy, Suspense } from "react";
 import { Loader2, Trash2 } from "lucide-react";
 import { API_BASE_URL, WEDDING_SLUG } from "../../config";
 import { useWeddingRealtime } from "../../hooks/useWeddingRealtime";
+import { getGalleryAuthHeaders } from "../../utils/galleryAuth";
 import PhotoGridSkeleton from "../../components/ui/PhotoGridSkeleton";
 
 // Dynamic import of PhotoLightbox to keep bundle size minimal
@@ -58,7 +59,9 @@ export default function AdminGallery() {
     setLoading(true);
     try {
       const folderParam = activeTab !== "All" ? `?folder=${encodeURIComponent(activeTab)}` : "";
-      const res = await fetch(`${API_BASE_URL}/weddings/${WEDDING_SLUG}/photos/${folderParam}`);
+      const res = await fetch(`${API_BASE_URL}/weddings/${WEDDING_SLUG}/photos/${folderParam}`, {
+        headers: getGalleryAuthHeaders(),
+      });
       if (res.ok) {
         const data = await res.json();
         const rawList = Array.isArray(data) ? data : (data.results || []);
@@ -81,7 +84,9 @@ export default function AdminGallery() {
     if (!nextPageUrl || loadingMore) return;
     setLoadingMore(true);
     try {
-      const res = await fetch(nextPageUrl);
+      const res = await fetch(nextPageUrl, {
+        headers: getGalleryAuthHeaders(),
+      });
       if (res.ok) {
         const data = await res.json();
         const rawList = Array.isArray(data) ? data : (data.results || []);
