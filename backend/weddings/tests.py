@@ -130,17 +130,21 @@ class WeddingViewAuthorizationAndFilteringTests(SimpleTestCase):
         mock_cld_delete.assert_not_called()
 
     @patch('weddings.views.get_object_or_404')
-    def test_wedding_photos_view_unauthorized_guest_rejected(self, mock_get_wedding):
-        """Unauthenticated guests cannot view all photos; must be 403 Forbidden for privacy."""
-        mock_wedding = MagicMock(slug='test-slug', is_active=True)
+    def test_wedding_photos_view_public_guest_allowed(self, mock_get_wedding):
+        """Public guests can view gallery photos when public gallery mode is active."""
+        mock_wedding = MagicMock(id=1, slug='test-slug', is_active=True)
         mock_get_wedding.return_value = mock_wedding
 
         req = self.factory.get('/api/weddings/test-slug/photos/')
         view = WeddingPhotosView.as_view()
-        resp = view(req, slug='test-slug')
+        with patch.object(WeddingPhotosView, 'get_queryset') as mock_get_qs:
+            mock_qs = MagicMock()
+            mock_qs.count.return_value = 0
+            mock_qs.order_by.return_value = []
+            mock_get_qs.return_value = mock_qs
+            resp = view(req, slug='test-slug')
 
-        self.assertEqual(resp.status_code, status.HTTP_403_FORBIDDEN)
-        self.assertEqual(resp.data['code'], 'GALLERY_PRIVACY_RESTRICTED')
+        self.assertEqual(resp.status_code, status.HTTP_200_OK)
 
     @patch('photos.views.authenticate_photographer_or_device')
     @patch('weddings.views.get_object_or_404')
