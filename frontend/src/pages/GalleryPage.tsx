@@ -5,10 +5,10 @@ import { API_BASE_URL, WEDDING_SLUG } from "../config";
 import { useWeddingRealtime } from "../hooks/useWeddingRealtime";
 import { useDebounce } from "../hooks/useDebounce";
 import {
-  GALLERY_TOKEN_KEY,
   clearGalleryToken,
   getGalleryAuthHeaders,
   hasGalleryAccess,
+  setGalleryToken,
 } from "../utils/galleryAuth";
 import GalleryPhotoCard, { type GalleryPhotoItem } from "../components/ui/GalleryPhotoCard";
 import PhotoGridSkeleton from "../components/ui/PhotoGridSkeleton";
@@ -233,7 +233,7 @@ export default function GalleryPage() {
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok && data.token) {
-        localStorage.setItem(GALLERY_TOKEN_KEY, data.token);
+        setGalleryToken(data.token);
         setLoginPassword("");
         setIsAuthorized(true);
       } else {
@@ -507,20 +507,16 @@ export default function GalleryPage() {
                 <p className="text-xs md:text-sm font-medium text-[#554c4c]">
                   <strong className="text-[#2d2626] font-semibold">{totalCount || photos.length}</strong> photos and counting...
                 </p>
-                {localStorage.getItem(GALLERY_TOKEN_KEY) && (
-                  <>
-                    <div className="w-px h-4 bg-[#e6d8d0]"></div>
-                    <button
-                      type="button"
-                      onClick={handleLockGallery}
-                      title="Lock gallery"
-                      className="flex items-center gap-1 text-[11px] font-medium text-[#a07171] hover:text-[#8a5f5f] cursor-pointer"
-                    >
-                      <LogOut className="w-3 h-3" />
-                      Lock
-                    </button>
-                  </>
-                )}
+                <div className="w-px h-4 bg-[#e6d8d0]"></div>
+                <button
+                  type="button"
+                  onClick={handleLockGallery}
+                  title="Lock gallery"
+                  className="flex items-center gap-1 text-[11px] font-medium text-[#a07171] hover:text-[#8a5f5f] cursor-pointer"
+                >
+                  <LogOut className="w-3 h-3" />
+                  Lock
+                </button>
               </div>
             </div>
           </div>
