@@ -1,51 +1,16 @@
-import { Link, useLocation, useNavigate } from "react-router-dom";
-import { Heart, Menu, Camera } from "lucide-react";
+import { Link, useLocation } from "react-router-dom";
+import { Heart, Menu, Search, Camera } from "lucide-react";
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import weddingLogo from "../../assets/wedding-logo.png";
-import { CAMERA_PERMISSION_OPEN_EVENT, CAMERA_PERMISSION_KEY, CAMERA_PERMISSION_GRANTED_KEY } from "../ui/CameraPermissionModal";
 
 export default function Header() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const location = useLocation();
-  const navigate = useNavigate();
-
-  const handleScanFaceClick = (e: React.MouseEvent) => {
-    if (location.pathname === "/photos") return;
-    e.preventDefault();
-
-    try {
-      const alreadyPrompted = localStorage.getItem(CAMERA_PERMISSION_KEY) === "true";
-      const wasGranted = localStorage.getItem(CAMERA_PERMISSION_GRANTED_KEY) === "true";
-      if (alreadyPrompted) {
-        navigate(wasGranted ? "/photos?autoScan=true" : "/photos");
-        return;
-      }
-    } catch (_) {}
-
-    if (typeof navigator !== "undefined" && typeof navigator.permissions?.query === "function") {
-      navigator.permissions.query({ name: "camera" as PermissionName }).then((perm) => {
-        if (perm.state === "granted") {
-          try {
-            localStorage.setItem(CAMERA_PERMISSION_KEY, "true");
-            localStorage.setItem(CAMERA_PERMISSION_GRANTED_KEY, "true");
-          } catch (_) {}
-          navigate("/photos?autoScan=true");
-        } else {
-          window.dispatchEvent(new CustomEvent(CAMERA_PERMISSION_OPEN_EVENT));
-        }
-      }).catch(() => {
-        window.dispatchEvent(new CustomEvent(CAMERA_PERMISSION_OPEN_EVENT));
-      });
-      return;
-    }
-
-    window.dispatchEvent(new CustomEvent(CAMERA_PERMISSION_OPEN_EVENT));
-  };
 
   const navLinks = [
     { name: "Home", path: "/" },
-    { name: "My Photos", path: "/photos" },
+    { name: "Photos", path: "/photos" },
     { name: "About", path: "/about" },
     { name: "Share", path: "/share" },
   ];
@@ -86,15 +51,13 @@ export default function Header() {
         </nav>
 
         {/* Desktop Actions */}
-        <div className="hidden md:flex items-center gap-3">
-          <Link 
-            to="/photographer/login" 
-            className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-stone-600 bg-white/60 hover:bg-white/90 border border-stone-200/80 rounded-full transition-all shadow-xs" 
-            title="Photographer Portal (Full Gallery)"
-          >
-            <Camera className="w-3.5 h-3.5 text-[#a07171]" />
-            <span>Photographer</span>
+        <div className="hidden md:flex items-center gap-4">
+          <Link to="/photographer" className="p-2 text-muted-foreground hover:text-foreground transition-colors" title="Photographer Portal">
+            <Camera className="w-5 h-5" />
           </Link>
+          <button className="p-2 text-muted-foreground hover:text-foreground transition-colors">
+            <Search className="w-5 h-5" />
+          </button>
           
           <div className="flex items-center gap-2 bg-secondary px-3 py-1.5 rounded-full text-xs font-medium">
             <span className="relative flex h-2 w-2">
@@ -104,13 +67,12 @@ export default function Header() {
             LIVE
           </div>
           
-          <button
-            type="button"
-            onClick={handleScanFaceClick}
-            className="bg-primary text-primary-foreground px-5 py-2 rounded-full text-xs sm:text-sm font-medium hover:bg-primary/90 transition-all shadow-sm cursor-pointer"
+          <Link
+            to="/find"
+            className="bg-primary text-primary-foreground px-6 py-2.5 rounded-full text-sm font-medium hover:bg-primary/90 transition-all shadow-sm"
           >
-            Scan Face
-          </button>
+            Find My Photos
+          </Link>
         </div>
 
         {/* Mobile Menu Toggle */}
@@ -152,23 +114,19 @@ export default function Header() {
                   </span>
                   LIVE
                 </div>
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    setMobileMenuOpen(false);
-                    handleScanFaceClick(e);
-                  }}
-                  className="bg-primary text-primary-foreground px-5 py-2 rounded-full text-xs font-medium cursor-pointer"
-                >
-                  Scan Face
-                </button>
                 <Link
-                  to="/photographer/login"
+                  to="/find"
                   onClick={() => setMobileMenuOpen(false)}
-                  className="flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-stone-600 bg-stone-100 rounded-full"
+                  className="bg-primary text-primary-foreground px-6 py-2 rounded-full text-sm font-medium"
                 >
-                  <Camera className="w-4 h-4 text-[#a07171]" />
-                  <span>Photographer</span>
+                  Find My Photos
+                </Link>
+                <Link
+                  to="/photographer"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="p-2 ml-2 text-muted-foreground hover:text-foreground"
+                >
+                  <Camera className="w-5 h-5" />
                 </Link>
               </div>
             </nav>

@@ -18,6 +18,7 @@ DEFAULT_PASS = "Anime@123"
 EVENT_FOLDERS = [
     "Wedding Day",
     "Haldi",
+    "Bride Side Haldi",
     "Pre-wedding Shoot",
     "Before Wedding Rituals",
     "Engagement",

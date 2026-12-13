@@ -94,6 +94,7 @@ class MainActivity : AppCompatActivity() {
             "Engagement",
             "Pre-wedding Shoot",
             "Haldi",
+            "Bride Side Haldi",
             "Before Wedding Rituals",
             "Wedding Day",
             "Bride and Groom",

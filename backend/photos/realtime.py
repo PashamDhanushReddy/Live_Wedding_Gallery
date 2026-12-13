@@ -14,7 +14,8 @@ def invalidate_gallery_cache(wedding_id: int, wedding_slug: str = None, folder: 
     try:
         common_folders = [
             'all', 'All', 'Bride_and_Groom', 'Bride', 'Groom', 'Engagement',
-            'Pre-wedding_Shoot', 'Wedding_Day', 'Haldi', 'Before_Wedding_Rituals',
+            'Pre-wedding_Shoot', 'Wedding_Day', 'Haldi', 'Bride_Side_Haldi',
+            'Bride Side Haldi', 'Before_Wedding_Rituals',
             'Reception', 'Guests', 'Ceremony', 'Family', 'Uncategorized'
         ]
         if folder:

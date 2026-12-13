@@ -127,6 +127,7 @@ export default function CameraConnection() {
                   >
                     <option value="Uncategorized">Uncategorized</option>
                     <option value="Haldi">Haldi</option>
+                    <option value="Bride Side Haldi">Bride Side Haldi</option>
                     <option value="Mehendi">Mehendi</option>
                     <option value="Engagement">Engagement</option>
                     <option value="Wedding Day">Wedding Day</option>
