@@ -294,7 +294,7 @@ export default function GalleryPage() {
 
   if (!isAuthorized) {
     return (
-      <div className="min-h-[100dvh] relative overflow-x-hidden bg-gradient-to-b from-[#fffaf7] to-[#fcfaf8] flex items-center justify-center px-4 pt-20 pb-12">
+      <div className="min-h-[100dvh] relative overflow-x-clip bg-gradient-to-b from-[#fffaf7] to-[#fcfaf8] flex items-center justify-center px-4 pt-20 pb-12">
         <div
           className="absolute inset-0 w-full h-full bg-no-repeat bg-[length:100%_100%] opacity-40 pointer-events-none hidden md:block"
           style={{ backgroundImage: `url(${bgImage})` }}
@@ -407,7 +407,7 @@ export default function GalleryPage() {
   }
 
   return (
-    <div className="min-h-[100dvh] overflow-x-hidden bg-gradient-to-b from-[#fffaf7] to-[#fcfaf8] pb-12">
+    <div className="min-h-[100dvh] overflow-x-clip bg-gradient-to-b from-[#fffaf7] to-[#fcfaf8] pb-12">
       {/* Header Wrapper with Floral Background */}
       <div className="relative w-full z-10 pt-16 md:pt-24 pb-4">
 

@@ -20,7 +20,7 @@ export default function PhotographerLayout() {
   ];
 
   return (
-    <div className="min-h-[100dvh] bg-neutral-950 text-neutral-50 flex flex-col md:flex-row overflow-x-hidden">
+    <div className="min-h-[100dvh] bg-neutral-950 text-neutral-50 flex flex-col md:flex-row overflow-x-clip">
       {/* Sidebar */}
       <aside className="w-full md:w-64 bg-neutral-900 border-r border-neutral-800 flex flex-col">
         <div className="p-6 border-b border-neutral-800">

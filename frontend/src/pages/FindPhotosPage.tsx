@@ -123,7 +123,7 @@ export default function FindPhotosPage() {
   }, [step]);
 
   return (
-    <div className="flex flex-col md:flex-row min-h-[100dvh] pt-14 md:pt-16 bg-background overflow-x-hidden">
+    <div className="flex flex-col md:flex-row min-h-[100dvh] pt-14 md:pt-16 bg-background overflow-x-clip">
       {/* Left side Image - Hidden on mobile results page to save space */}
       <div className={`w-full md:w-1/3 lg:w-2/5 h-52 sm:h-64 md:h-auto relative ${step === 'results' ? 'hidden md:block' : ''}`}>
         <img 

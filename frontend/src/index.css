@@ -29,7 +29,14 @@
     border-color: var(--color-border, currentColor);
   }
   
-  html, body {
+  html {
+    height: auto;
+    touch-action: manipulation;
+  }
+
+  body {
+    height: auto;
+    min-height: 100%;
     touch-action: manipulation;
     overflow-x: clip;
     -webkit-overflow-scrolling: touch;
