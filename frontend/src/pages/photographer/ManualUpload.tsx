@@ -1,6 +1,6 @@
 import { useState, useRef, useMemo } from "react";
 import { UploadCloud, Image as ImageIcon, CheckCircle, XCircle, Zap } from "lucide-react";
-import { API_BASE_URL, WEDDING_SLUG } from "../../config";
+import { API_BASE_URL, UPLOAD_FOLDERS, WEDDING_SLUG } from "../../config";
 import imageCompression from 'browser-image-compression';
 
 export default function ManualUpload() {
@@ -145,16 +145,11 @@ export default function ManualUpload() {
               onChange={(e) => setActiveFolder(e.target.value)}
               className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-4 py-3 text-white text-sm focus:outline-none focus:border-rose-500"
             >
-              <option value="Engagement">Engagement</option>
-              <option value="Haldi">Haldi</option>
-              <option value="Bride Side Haldi">Bride Side Haldi</option>
-              <option value="Mehendi">Mehendi</option>
-              <option value="Sangeet">Sangeet</option>
-              <option value="Ceremony">Ceremony</option>
-              <option value="Reception">Reception</option>
-              <option value="Guests">Guests</option>
-              <option value="Decor">Decor</option>
-              <option value="Uncategorized">Uncategorized</option>
+              {UPLOAD_FOLDERS.map((folder) => (
+                <option key={folder} value={folder}>
+                  {folder}
+                </option>
+              ))}
             </select>
           </div>
 

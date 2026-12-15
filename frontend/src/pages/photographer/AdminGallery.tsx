@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef, lazy, Suspense } from "react";
 import { Loader2, Trash2 } from "lucide-react";
-import { API_BASE_URL, WEDDING_SLUG } from "../../config";
+import { API_BASE_URL, GALLERY_TABS, WEDDING_SLUG } from "../../config";
 import { useWeddingRealtime } from "../../hooks/useWeddingRealtime";
 import { getGalleryAuthHeaders } from "../../utils/galleryAuth";
 import PhotoGridSkeleton from "../../components/ui/PhotoGridSkeleton";
@@ -43,19 +43,7 @@ export default function AdminGallery() {
   const [loadingAll, setLoadingAll] = useState(false);
   const loadAllAbortRef = useRef<AbortController | null>(null);
 
-  const tabs = [
-    "All",
-    "Bride",
-    "Groom",
-    "Bride and Groom",
-    "Engagement",
-    "Pre-wedding Shoot",
-    "Haldi",
-    "Bride Side Haldi",
-    "Before Wedding Rituals",
-    "Wedding Day",
-    "Uncategorized"
-  ];
+  const tabs = GALLERY_TABS;
 
   const fetchPhotos = useCallback(async () => {
     if (loadAllAbortRef.current) {

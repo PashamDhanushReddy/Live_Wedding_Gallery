@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useRef, useMemo, lazy, Suspense } from "react";
 import { Link } from "react-router-dom";
 import { Loader2, Calendar, MapPin, Heart, Grid, Crown, AlertCircle, RefreshCw, Search, X, Lock, User, Eye, EyeOff, LogOut } from "lucide-react";
-import { API_BASE_URL, WEDDING_SLUG } from "../config";
+import { API_BASE_URL, GALLERY_TABS, WEDDING_SLUG } from "../config";
 import { useWeddingRealtime } from "../hooks/useWeddingRealtime";
 import { useDebounce } from "../hooks/useDebounce";
 import {
@@ -69,19 +69,7 @@ export default function GalleryPage() {
   const inFlightAbortRef = useRef<AbortController | null>(null);
   const loadAllAbortRef = useRef<AbortController | null>(null);
 
-  const tabs = useMemo(() => [
-    "All",
-    "Bride",
-    "Groom",
-    "Bride and Groom",
-    "Engagement",
-    "Pre-wedding Shoot",
-    "Haldi",
-    "Bride Side Haldi",
-    "Before Wedding Rituals",
-    "Wedding Day",
-    "Uncategorized"
-  ], []);
+  const tabs = useMemo(() => [...GALLERY_TABS], []);
 
   // Fetch photos for current category/folder and search query
   const fetchPhotos = useCallback(async (isInitial = false) => {
